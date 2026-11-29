@@ -272,7 +272,7 @@ function buildSuggestion(
   addPaletteReasons(paletteProfile, reasons);
   applyPaletteTuning(base, paletteProfile, reasons);
   applyLearnedTuning(base, classification, intent, reasons);
-  applyLowContrastRestoreTuning(base, classification, reasons);
+  // applyLowContrastRestoreTuning(base, classification, reasons);
   applyPosterScanTuning(base, classification, reasons);
   applyIntent(base, intent, reasons);
   enforceQuantizationGuard(base, classification, reasons);
@@ -339,7 +339,7 @@ function buildLayeredSuggestion(
 
   addClassificationReasons(classification, reasons);
   applyLayeredAutoAdjustments(base, classification, paletteProfile, reasons);
-  applyLowContrastRestoreTuning(base, classification, reasons);
+  // applyLowContrastRestoreTuning(base, classification, reasons);
   applyPosterScanTuning(base, classification, reasons);
   addPaletteReasons(paletteProfile, reasons);
   applyPaletteTuning(base, paletteProfile, reasons);
@@ -511,6 +511,7 @@ function getBaseRecommendation(
         errorDiffusionMatrix: "floydSteinberg",
         ditheringType: "errorDiffusion",
       };
+    /* Automatic Restore is paused; low-contrast photos use the balanced fallback.
     case "lowContrastPhoto":
       return {
         processingPreset: "restore",
@@ -538,6 +539,7 @@ function getBaseRecommendation(
           white: 245,
         },
       };
+    */
     case "highContrastPhoto":
       return {
         processingPreset: "balanced",
@@ -585,8 +587,8 @@ function getLayeredBaseRecommendation(kind: ImageKind): RecommendationBase {
 
 function getImageKindPreset(kind: ImageKind): ProcessingPresetName {
   switch (kind) {
-    case "lowContrastPhoto":
-      return "restore";
+    // case "lowContrastPhoto":
+    //   return "restore";
     case "highContrastPhoto":
       return "soft";
     case "flatIllustration":
@@ -637,9 +639,10 @@ function applyLayeredAutoAdjustments(
   reasons: string[]
 ) {
   const { metrics } = classification;
-  if (isRestorableLowContrastSource(classification)) return;
+  // if (isRestorableLowContrastSource(classification)) return;
 
   switch (classification.kind) {
+    /* Automatic Restore adjustments are paused with the preset.
     case "lowContrastPhoto":
       recommendation.toneMapping = {
         mode: "scurve",
@@ -677,6 +680,9 @@ function applyLayeredAutoAdjustments(
       if (metrics.grayRatio >= 0.55) {
         reasons.push("Faded gray scans use LAB matching to protect tonal readability.");
       }
+      break;
+    */
+    case "lowContrastPhoto":
       break;
     case "highContrastPhoto":
       recommendation.toneMapping = {
@@ -950,7 +956,7 @@ function getPresetScores(
     vivid: 0.45,
     soft: 0.44,
     grayscale: 0.28,
-    restore: 0.34,
+    restore: 0, // Automatic Restore is paused. Keep the public score key.
     posterScan: 0.32,
   };
 
@@ -964,7 +970,7 @@ function getPresetScores(
   }
 
   scores.dynamic += kindScores.lowContrastPhoto * 0.24;
-  scores.restore += kindScores.lowContrastPhoto * 0.34;
+  // scores.restore += kindScores.lowContrastPhoto * 0.34;
   scores.soft += kindScores.highContrastPhoto * 0.26;
   scores.vivid += kindScores.flatIllustration * 0.24;
   scores.vivid += kindScores.pixelArt * 0.18;
@@ -977,9 +983,9 @@ function getPresetScores(
     scores.grayscale += 0.22;
   }
 
-  if (metrics.lumaRange <= 96 && metrics.lumaStdDev <= 38) {
-    scores.restore += 0.2;
-  }
+  // if (metrics.lumaRange <= 96 && metrics.lumaStdDev <= 38) {
+  //   scores.restore += 0.2;
+  // }
 
   if (isWarmPosterScanSource(classification)) {
     scores.posterScan += 0.42;
@@ -1108,7 +1114,7 @@ function applyLearnedTuning(
 
   const { metrics } = classification;
 
-  if (isRestorableLowContrastSource(classification)) return;
+  // if (isRestorableLowContrastSource(classification)) return;
 
   if (
     classification.kind === "flatIllustration" &&
