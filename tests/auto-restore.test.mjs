@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   aitjcizeSpectra6Palette,
   applyImageDataAdjustments,
+  getProcessingPreset,
   suggestLayeredProcessingOptions,
   suggestProcessingOptions,
 } from "../dist/index.mjs";
@@ -34,7 +35,9 @@ for (const [strategy, suggest] of [
   test(`${strategy} retains red and blue signage accents on white`, () => {
     for (const accent of [[180, 28, 41], [52, 80, 177]]) {
       const source = sign(accent);
-      const { ditherOptions } = suggest(source, aitjcizeSpectra6Palette);
+      const { ditherOptions, scores } = suggest(source, aitjcizeSpectra6Palette);
+      assert.notEqual(ditherOptions.processingPreset, "restore");
+      assert.equal(scores.restore, 0);
       applyImageDataAdjustments(source, { ...ditherOptions, palette: aitjcizeSpectra6Palette });
       const offset = (20 * source.width + 40) * 4;
       const [r, g, b] = source.data.subarray(offset, offset + 3);
@@ -42,20 +45,20 @@ for (const [strategy, suggest] of [
     }
   });
 
-  test(`${strategy} retains monochrome restoration for a faded gray source`, () => {
+  test(`${strategy} uses balanced processing for a low-contrast photograph`, () => {
     const scan = raster((x, y) => {
-      const gray = 185 + Math.round(18 * Math.sin(x / 4) * Math.cos(y / 8));
-      return [gray, gray, gray];
+      const gray = 145 + Math.round(24 * Math.sin(x / 7) * Math.cos(y / 8));
+      const grain = (x * 41 + y * 37) % 21;
+      return [gray + grain, gray + grain, gray + (x + y) % 20];
     });
-    const { ditherOptions } = suggest(scan, aitjcizeSpectra6Palette);
-    assert.equal(ditherOptions.processingPreset, "restore");
-    assert.equal(ditherOptions.toneMapping.saturation, -1);
-  });
-
-  test(`${strategy} respects a grayscale target even with a colored logo`, () => {
-    for (const palette of [["#000", "#fff"], ["#000", "#555", "#aaa", "#fff"]]) {
-      const { ditherOptions } = suggest(sign([180, 28, 41]), palette);
-      assert.equal(ditherOptions.toneMapping.saturation, -1);
-    }
+    const { imageKind, ditherOptions, scores } = suggest(scan, aitjcizeSpectra6Palette);
+    assert.equal(imageKind, "lowContrastPhoto");
+    assert.equal(ditherOptions.processingPreset, "balanced");
+    assert.equal(scores.restore, 0);
+    assert.notEqual(ditherOptions.dynamicRangeCompression?.mode, "auto");
   });
 }
+
+test("saved configurations can still request Restore explicitly", () => {
+  assert.equal(getProcessingPreset("restore").name, "restore");
+});
